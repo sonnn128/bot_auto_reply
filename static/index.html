@@ -101,6 +101,7 @@
     .phone-input input { min-width: 0; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
     .modal-error { min-height: 18px; margin: 12px 0 0; color: #ff9eaa; font-size: 12px; }
+    .resend-code { margin-top: 10px; }
     .code-list { display: grid; gap: 8px; max-height: 320px; overflow: auto; margin: 16px 0 0; padding: 0; list-style: none; }
     .code-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid #253247; border-radius: 10px; background: #0b1220; }
     .code-item code { min-width: 0; overflow-wrap: anywhere; color: #dce8ff; font-size: 15px; letter-spacing: .08em; }
@@ -200,6 +201,7 @@
       <div id="codeStep" class="field hidden">
         <label for="codeInput">Mã xác minh</label>
         <input id="codeInput" inputmode="numeric" autocomplete="one-time-code">
+        <button id="resendCode" class="resend-code hidden" type="button" disabled>Gửi lại mã</button>
       </div>
       <div id="passwordStep" class="field hidden">
         <label for="passwordInput">Mật khẩu xác minh hai bước</label>
@@ -246,6 +248,7 @@
     let csrfToken = "";
     let refreshTimer;
     let loadingCount = 0;
+    let resendTimer;
     let pendingDeleteAccount = null;
     const byId = (id) => document.getElementById(id);
     const authState = { mode: "create", accountId: null, attemptId: null };
@@ -453,6 +456,10 @@
     }
 
     function openAuth(mode, account = null) {
+      clearInterval(resendTimer);
+      byId("resendCode").classList.add("hidden");
+      byId("resendCode").disabled = true;
+      byId("resendCode").textContent = "Gửi lại mã";
       authState.mode = mode;
       authState.accountId = account ? account.id : null;
       authState.attemptId = null;
@@ -502,10 +509,50 @@
         byId("codeStep").classList.remove("hidden");
         byId("authNext").textContent = "Xác minh mã";
         byId("codeInput").focus();
-        byId("authHint").textContent = `Đã gửi mã tới ${result.phone}.`;
+        byId("authHint").textContent = `Đã gửi mã tới ${result.phone}. Có thể gửi lại sau 5 giây.`;
+        startResendCountdown();
       } catch (error) {
         byId("authError").textContent = error.message;
       } finally {
+        button.disabled = false;
+      }
+    }
+
+    function startResendCountdown(seconds = 5) {
+      clearInterval(resendTimer);
+      const button = byId("resendCode");
+      let remaining = seconds;
+      button.classList.remove("hidden");
+      button.disabled = true;
+      button.textContent = `Gửi lại mã (${remaining}s)`;
+      resendTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(resendTimer);
+          resendTimer = null;
+          button.disabled = false;
+          button.textContent = "Gửi lại mã";
+          return;
+        }
+        button.textContent = `Gửi lại mã (${remaining}s)`;
+      }, 1000);
+    }
+
+    async function resendCode() {
+      const button = byId("resendCode");
+      button.disabled = true;
+      byId("authError").textContent = "";
+      try {
+        const result = await api(
+          `/api/auth/${encodeURIComponent(authState.attemptId)}/resend`,
+          { method: "POST" }
+        );
+        byId("codeInput").value = "";
+        byId("codeInput").focus();
+        byId("authHint").textContent = `Đã gửi lại mã tới ${result.phone}. Có thể gửi lại sau 5 giây.`;
+        startResendCountdown(result.resend_after_seconds);
+      } catch (error) {
+        byId("authError").textContent = error.message;
         button.disabled = false;
       }
     }
@@ -520,6 +567,7 @@
           body: { code: byId("codeInput").value.trim() }
         });
         if (result.two_factor_required) {
+          clearInterval(resendTimer);
           byId("codeStep").classList.add("hidden");
           byId("passwordStep").classList.remove("hidden");
           byId("authNext").textContent = "Xác minh mật khẩu";
@@ -553,6 +601,7 @@
     }
 
     async function completeAuth() {
+      clearInterval(resendTimer);
       byId("authDialog").close();
       await refreshAccounts();
       showToast("Tài khoản đã xác minh và đang chạy.");
@@ -560,6 +609,7 @@
     }
 
     async function cancelAuth() {
+      clearInterval(resendTimer);
       if (authState.attemptId) {
         try {
           await api(`/api/auth/${encodeURIComponent(authState.attemptId)}`, { method: "DELETE" });
@@ -664,6 +714,9 @@
         withLoading("Đang gửi mã xác minh...", () => sendCode(phone));
       }
     });
+    byId("resendCode").addEventListener("click", () =>
+      withLoading("Đang gửi lại mã xác minh...", resendCode)
+    );
     byId("addAccount").addEventListener("click", () => openAuth("create"));
     byId("refresh").addEventListener("click", () =>
       withLoading("Đang tải danh sách tài khoản...", refreshAccounts)

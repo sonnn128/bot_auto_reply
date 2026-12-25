@@ -18,6 +18,7 @@ class FakeTelegramClient:
         self.authorized = False
         self.disconnected = None
         self.reply_handler = None
+        self.requested_phones = []
 
     async def connect(self):
         self.connected = True
@@ -32,6 +33,7 @@ class FakeTelegramClient:
         return self.connected
 
     async def send_code_request(self, phone):
+        self.requested_phones.append(phone)
         return SimpleNamespace(phone_code_hash=f"hash-{phone}")
 
     async def sign_in(self, **_kwargs):
@@ -242,6 +244,28 @@ class WebServiceTests(unittest.TestCase):
                     self.assertEqual(second.status_code, 202)
                     first_id = first.json()["attempt_id"]
                     second_id = second.json()["attempt_id"]
+                    first_session_id = next(
+                        session_id
+                        for session_id in clients
+                        if session_id.startswith("84901234567_")
+                    )
+                    first_operation = web.app.state.pending_operations[first_id]
+                    early_resend = web.post(
+                        f"/api/auth/{first_id}/resend", headers=headers
+                    )
+                    self.assertEqual(early_resend.status_code, 429)
+                    first_operation["resend_available_at"] = (
+                        bot2.time.monotonic() - 1
+                    )
+                    resent = web.post(
+                        f"/api/auth/{first_id}/resend", headers=headers
+                    )
+                    self.assertEqual(resent.status_code, 202)
+                    self.assertEqual(resent.json()["attempt_id"], first_id)
+                    self.assertEqual(
+                        clients[first_session_id].requested_phones,
+                        ["+84901234567", "+84901234567"],
+                    )
 
                     for account_id in (first_id, second_id):
                         verified = web.post(
@@ -251,7 +275,6 @@ class WebServiceTests(unittest.TestCase):
                         )
                         self.assertEqual(verified.status_code, 200)
 
-                    first_session_id = account_session_id(first_id)
                     second_session_id = account_session_id(second_id)
                     connected_account = next(
                         account

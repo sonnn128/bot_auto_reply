@@ -37,6 +37,7 @@ SESSION_COOKIE = "telegram_manager_session"
 SESSION_LIFETIME = 12 * 60 * 60
 LOGIN_WINDOW = 5 * 60
 LOGIN_ATTEMPT_LIMIT = 5
+RESEND_CODE_COOLDOWN_SECONDS = 5
 logger = logging.getLogger("telegram_manager")
 
 
@@ -676,6 +677,9 @@ async def begin_authentication(request, account_id, phone, session_id, replace_i
                 temporary_session=temporary_session,
             ),
         )
+        request.app.state.pending_operations[account_id][
+            "resend_available_at"
+        ] = time.monotonic() + RESEND_CODE_COOLDOWN_SECONDS
     except Exception as error:
         request.app.state.pending_operations.pop(account_id, None)
         raise HTTPException(
@@ -1034,6 +1038,45 @@ async def verify_code(
     if not verified:
         return {"two_factor_required": True}
     return await finish_authentication(request, attempt_id)
+
+
+@app.post("/api/auth/{attempt_id}/resend", status_code=202)
+async def resend_authentication_code(attempt_id: str, request: Request):
+    operation = request.app.state.pending_operations.get(attempt_id)
+    if not operation:
+        raise HTTPException(status_code=404, detail="Không tìm thấy yêu cầu xác minh.")
+
+    remaining = operation.get("resend_available_at", 0) - time.monotonic()
+    if remaining > 0:
+        wait_seconds = max(1, int(remaining + 0.999))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Vui lòng đợi {wait_seconds} giây rồi gửi lại mã.",
+        )
+
+    try:
+        await run_manager(
+            request,
+            request.app.state.manager.request_code(
+                attempt_id,
+                operation["phone"],
+                operation["session"],
+                temporary_session=operation["temporary_session"],
+            ),
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=400, detail=authentication_error_message(error)
+        ) from error
+
+    operation["resend_available_at"] = (
+        time.monotonic() + RESEND_CODE_COOLDOWN_SECONDS
+    )
+    return {
+        "attempt_id": attempt_id,
+        "phone": operation["phone"],
+        "resend_after_seconds": RESEND_CODE_COOLDOWN_SECONDS,
+    }
 
 
 @app.post("/api/auth/{attempt_id}/password")
