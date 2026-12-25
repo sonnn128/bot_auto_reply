@@ -1,0 +1,24 @@
+[Unit]
+Description=Telegram Reply Manager web service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=telegram-reply
+Group=telegram-reply
+WorkingDirectory=/opt/telegram-reply/bot2
+EnvironmentFile=/etc/telegram-reply.env
+Environment=TZ=Asia/Ho_Chi_Minh
+ExecStart=/opt/telegram-reply/venv/bin/uvicorn bot2:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/telegram-reply
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+.env
+.git
+__pycache__/
+tests/
+*.py[cod]
+*.tmp
+accounts.json
+message_stats.json
+sessions/
+*.session
+*.session-journal
+*.session-wal
+*.session-shm

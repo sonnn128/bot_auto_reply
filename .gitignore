@@ -1,0 +1,10 @@
+.env
+accounts.json
+message_stats.json
+*.tmp
+sessions/
+*.session
+*.session-journal
+*.session-wal
+*.session-shm
+__pycache__/

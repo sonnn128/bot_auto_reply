@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Telegram Reply Manager</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", sans-serif;
+      background: #080d19;
+      color: #e5eaf3;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --muted: #8a97ad;
+      --line: #202a3b;
+      --panel: #101827;
+      --blue: #4178f5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    button, input { font: inherit; }
+    button {
+      border: 1px solid #2b3950;
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #eaf0fb;
+      background: #172235;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    button:hover { background: #22314a; border-color: #425574; }
+    button:disabled { opacity: .55; cursor: wait; }
+    button.primary { border-color: var(--blue); background: var(--blue); color: white; }
+    button.primary:hover { background: #3268e5; }
+    button.danger { color: #ff9eaa; }
+    dialog button.danger { border-color: #913949; background: #50232d; color: #ffdce1; }
+    dialog button.danger:hover { background: #6a2937; }
+    input {
+      width: 100%;
+      border: 1px solid #2b3950;
+      border-radius: 10px;
+      padding: 12px 13px;
+      outline: none;
+      color: #f4f7fc;
+      background: #0b1220;
+    }
+    input:focus { border-color: #5488ff; box-shadow: 0 0 0 3px #4178f526; }
+    input[readonly] { color: #aab6c9; }
+    .shell { width: min(1040px, calc(100% - 36px)); margin: 52px auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: #1b3262; color: #8bb0ff; font-weight: 800; }
+    h1 { margin: 0; font-size: 21px; letter-spacing: -.3px; }
+    .subtitle { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #0d1523; box-shadow: 0 22px 80px #0003; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 21px 22px; border-bottom: 1px solid var(--line); }
+    .panel-head h2 { margin: 0; font-size: 15px; }
+    .panel-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 13px 22px; color: #77859c; font-size: 10px; letter-spacing: .09em; font-weight: 700; }
+    td { padding: 15px 22px; border-top: 1px solid #1a2433; font-size: 13px; }
+    td:last-child { text-align: right; white-space: nowrap; }
+    td button { margin-left: 6px; padding: 7px 10px; font-size: 12px; }
+    .phone { font-weight: 650; letter-spacing: .02em; }
+    .username { overflow-wrap: anywhere; }
+    .status { display: inline-flex; align-items: center; gap: 8px; color: #b2bdce; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #78869b; }
+    .dot.running { background: #3dd598; box-shadow: 0 0 9px #3dd59880; }
+    .dot.error { background: #ff6b78; }
+    .country { white-space: nowrap; }
+    .sent-count { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .empty { padding: 54px 20px; text-align: center; color: var(--muted); }
+    .toast-region { position: fixed; z-index: 20; top: 18px; right: 18px; display: grid; gap: 10px; width: min(370px, calc(100vw - 28px)); }
+    .toast { display: grid; grid-template-columns: 28px 1fr 24px; align-items: start; gap: 10px; padding: 13px 13px 13px 12px; border: 1px solid #314056; border-left: 4px solid #5b93ff; border-radius: 12px; background: #111c2c; box-shadow: 0 14px 45px #0008; animation: toast-in .18s ease-out; }
+    .toast.success { border-color: #245646; border-left-color: #39d69b; background: #10251f; }
+    .toast.error { border-color: #633843; border-left-color: #ff6579; background: #2a1820; }
+    .toast.info { border-color: #304c75; border-left-color: #5b93ff; background: #142136; }
+    .toast-icon { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; color: #88aefc; background: #233b61; font-size: 14px; font-weight: 800; }
+    .toast.success .toast-icon { color: #78e4b9; background: #1a4638; }
+    .toast.error .toast-icon { color: #ff9eaa; background: #552733; }
+    .toast-copy { padding-top: 2px; color: #e8edf6; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+    .toast-close { padding: 0; border: 0; color: #93a0b4; background: transparent; font-size: 18px; line-height: 1; }
+    .toast-close:hover { border: 0; color: white; background: transparent; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    .login-wrap { width: min(420px, calc(100% - 36px)); margin: 12vh auto; }
+    .login-card { padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+    .login-card h1 { margin-bottom: 9px; }
+    .login-card label, .field label { display: block; margin: 20px 0 8px; color: #b6c1d1; font-size: 12px; }
+    .login-card button { width: 100%; margin-top: 17px; }
+    .login-error { min-height: 20px; margin: 12px 0 0; color: #ff9eaa; font-size: 12px; }
+    dialog { width: min(440px, calc(100% - 28px)); padding: 0; border: 1px solid #2b3950; border-radius: 16px; color: #e5eaf3; background: #101827; box-shadow: 0 30px 100px #0009; }
+    dialog::backdrop { background: #02050bcc; backdrop-filter: blur(4px); }
+    .modal-content { padding: 24px; }
+    .modal-content h2 { margin: 0; font-size: 18px; }
+    .modal-content .hint { margin: 8px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .phone-input { display: flex; align-items: center; gap: 10px; }
+    .country-code { flex: 0 0 124px; width: 124px; border: 1px solid #2b3950; border-radius: 10px; padding: 12px 10px; color: #f4f7fc; background: #0b1220; font: inherit; }
+    .phone-input input { min-width: 0; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+    .modal-error { min-height: 18px; margin: 12px 0 0; color: #ff9eaa; font-size: 12px; }
+    .code-list { display: grid; gap: 8px; max-height: 320px; overflow: auto; margin: 16px 0 0; padding: 0; list-style: none; }
+    .code-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid #253247; border-radius: 10px; background: #0b1220; }
+    .code-item code { min-width: 0; overflow-wrap: anywhere; color: #dce8ff; font-size: 15px; letter-spacing: .08em; }
+    .code-item time { color: var(--muted); font-size: 11px; text-align: right; }
+    .code-empty { padding: 18px 4px; color: var(--muted); font-size: 13px; }
+    .loading-overlay { width: min(330px, calc(100% - 36px)); max-width: none; margin: auto; padding: 0; overflow: visible; border: 0; background: transparent; color: inherit; }
+    .loading-overlay::backdrop { background: #050914d9; backdrop-filter: blur(5px); }
+    .loading-card { display: flex; align-items: center; gap: 16px; padding: 22px; border: 1px solid #30415b; border-radius: 16px; background: #121d2d; box-shadow: 0 24px 80px #0009; }
+    .loading-spinner { flex: 0 0 28px; width: 28px; height: 28px; border: 3px solid #354968; border-top-color: #76a0ff; border-radius: 50%; animation: loading-spin .8s linear infinite; }
+    .loading-message { margin: 0; color: #f1f5fb; font-size: 14px; font-weight: 600; line-height: 1.45; }
+    @keyframes loading-spin { to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
+    .footer { margin: 17px 2px; color: #718099; font-size: 11px; }
+    @media (max-width: 650px) {
+      .shell { width: calc(100% - 22px); margin: 25px auto; }
+      .topbar { align-items: flex-start; }
+      .topbar > button { padding: 9px 10px; font-size: 12px; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
+      th, td { padding: 12px; }
+      td:last-child { min-width: 200px; }
+      td button { margin: 3px 0 3px 4px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loading-spinner { animation-duration: 1.8s; }
+      .toast { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="loginScreen" class="login-wrap">
+    <section class="login-card">
+      <div class="brand">
+        <div class="mark">TG</div>
+        <div>
+          <h1>Telegram Reply Manager</h1>
+          <p class="subtitle">Đăng nhập vào bảng điều khiển riêng tư</p>
+        </div>
+      </div>
+      <form id="loginForm">
+        <label for="loginPassword">Mật khẩu quản trị</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Đăng nhập</button>
+        <p id="loginError" class="login-error"></p>
+      </form>
+    </section>
+  </main>
+
+  <main id="dashboard" class="shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">TG</div>
+        <div>
+          <h1>Telegram Reply Manager</h1>
+        </div>
+      </div>
+      <div>
+        <button id="addAccount" class="primary">+ Thêm số điện thoại</button>
+        <button id="logout">Đăng xuất</button>
+      </div>
+    </header>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Tài khoản Telegram</h2>
+        </div>
+        <button id="refresh">Làm mới</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>SỐ ĐIỆN THOẠI</th><th>TÊN NGƯỜI DÙNG</th><th>QUỐC TỊCH</th><th>MÃ HÔM NAY</th><th>TRẠNG THÁI</th><th></th></tr>
+          </thead>
+          <tbody id="accountRows"></tbody>
+        </table>
+        <div id="emptyState" class="empty hidden">Chưa có tài khoản. Thêm số điện thoại để bắt đầu.</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-relevant="additions"></div>
+
+  <dialog id="authDialog">
+    <form id="authForm" class="modal-content" novalidate>
+      <h2 id="authTitle">Thêm tài khoản</h2>
+      <p id="authHint" class="hint">Nhập số điện thoại quốc tế. Telegram sẽ gửi mã xác minh tới số đó.</p>
+      <div id="phoneStep" class="field">
+        <label for="phoneInput">Số điện thoại</label>
+        <div class="phone-input">
+          <select id="countryCode" class="country-code" aria-label="Mã quốc gia">
+            <option value="+84">+84 Việt Nam</option>
+            <option value="+63">+63 Philippines</option>
+          </select>
+          <input id="phoneInput" type="tel" inputmode="numeric" placeholder="0901234567" autocomplete="tel" aria-label="Số điện thoại trong nước">
+        </div>
+      </div>
+      <div id="codeStep" class="field hidden">
+        <label for="codeInput">Mã xác minh</label>
+        <input id="codeInput" inputmode="numeric" autocomplete="one-time-code">
+      </div>
+      <div id="passwordStep" class="field hidden">
+        <label for="passwordInput">Mật khẩu xác minh hai bước</label>
+        <input id="passwordInput" type="password" autocomplete="current-password">
+      </div>
+      <p id="authError" class="modal-error"></p>
+      <div class="modal-actions">
+        <button id="cancelAuth" type="button">Hủy</button>
+        <button id="authNext" class="primary" type="submit">Gửi mã xác minh</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="codesDialog">
+    <section class="modal-content">
+      <h2 id="codesTitle">5 mã gần nhất</h2>
+      <p id="codesSummary" class="hint"></p>
+      <ul id="codeList" class="code-list"></ul>
+      <div class="modal-actions">
+        <button id="closeCodes" type="button">Đóng</button>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="deleteDialog">
+    <section class="modal-content">
+      <h2>Xóa tài khoản?</h2>
+      <p id="deleteMessage" class="hint"></p>
+      <div class="modal-actions">
+        <button id="cancelDelete" type="button">Hủy</button>
+        <button id="confirmDelete" class="danger" type="button">Xóa tài khoản</button>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="loadingOverlay" class="loading-overlay" aria-labelledby="loadingMessage" aria-live="assertive">
+    <div class="loading-card">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <p id="loadingMessage" class="loading-message">Đang tải, vui lòng chờ...</p>
+    </div>
+  </dialog>
+
+  <script>
+    let csrfToken = "";
+    let refreshTimer;
+    let loadingCount = 0;
+    let pendingDeleteAccount = null;
+    const byId = (id) => document.getElementById(id);
+    const authState = { mode: "create", accountId: null, attemptId: null };
+
+    function beginLoading(message) {
+      const overlay = byId("loadingOverlay");
+      let released = false;
+      loadingCount += 1;
+      byId("loadingMessage").textContent = message;
+      if (!overlay.open) overlay.showModal();
+      return () => {
+        if (released) return;
+        released = true;
+        loadingCount = Math.max(0, loadingCount - 1);
+        if (loadingCount === 0 && overlay.open) {
+          overlay.close();
+          if (byId("dashboard").classList.contains("hidden")) {
+            byId("loginPassword").focus();
+          }
+        }
+      };
+    }
+
+    async function withLoading(message, operation) {
+      const release = beginLoading(message);
+      try {
+        return await operation();
+      } finally {
+        release();
+      }
+    }
+
+    byId("loadingOverlay").addEventListener("cancel", (event) => {
+      event.preventDefault();
+    });
+
+    function showLogin() {
+      clearInterval(refreshTimer);
+      csrfToken = "";
+      byId("dashboard").classList.add("hidden");
+      byId("loginScreen").classList.remove("hidden");
+      byId("loginPassword").focus();
+    }
+
+    async function showDashboard() {
+      byId("loginScreen").classList.add("hidden");
+      byId("dashboard").classList.remove("hidden");
+      await refreshAccounts();
+      clearInterval(refreshTimer);
+      refreshTimer = setInterval(refreshAccounts, 5000);
+    }
+
+    async function api(path, options = {}) {
+      const method = (options.method || "GET").toUpperCase();
+      const headers = new Headers(options.headers || {});
+      if (method !== "GET" && method !== "HEAD") {
+        headers.set("X-CSRF-Token", csrfToken);
+      }
+      if (options.body !== undefined) headers.set("Content-Type", "application/json");
+      let response;
+      try {
+        response = await fetch(path, {
+          ...options,
+          method,
+          headers,
+          credentials: "same-origin",
+          body: options.body === undefined ? undefined : JSON.stringify(options.body)
+        });
+      } catch (error) {
+        if (error instanceof TypeError) {
+          throw new Error("Không thể kết nối tới máy chủ. Vui lòng thử lại.");
+        }
+        throw error;
+      }
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        showLogin();
+        throw new Error("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.");
+      }
+      if (!response.ok) {
+        const detail = typeof result.detail === "string" ? result.detail : "Yêu cầu không thành công.";
+        throw new Error(detail);
+      }
+      return result;
+    }
+
+    async function checkSession() {
+      try {
+        const result = await api("/api/session");
+        csrfToken = result.csrf_token;
+        await showDashboard();
+      } catch (_) {
+        showLogin();
+      }
+    }
+
+    async function refreshAccounts() {
+      try {
+        const accounts = await api("/api/accounts");
+        const rows = byId("accountRows");
+        rows.replaceChildren();
+        byId("emptyState").classList.toggle("hidden", accounts.length !== 0);
+        for (const account of accounts) {
+          const row = document.createElement("tr");
+          const phone = document.createElement("td");
+          phone.className = "phone";
+          phone.textContent = account.phone;
+          const userName = document.createElement("td");
+          userName.className = "username";
+          userName.textContent = account.username
+            ? `@${account.username}`
+            : account.display_name || "Chưa có thông tin";
+          const country = document.createElement("td");
+          country.className = "country";
+          country.textContent = account.country;
+          const sentCount = document.createElement("td");
+          sentCount.className = "sent-count";
+          sentCount.textContent = String(account.sent_today);
+          const statusCell = document.createElement("td");
+          const status = document.createElement("span");
+          status.className = "status";
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          const lowerStatus = account.status.toLowerCase();
+          if (lowerStatus.includes("đang chạy")) dot.classList.add("running");
+          if (lowerStatus.includes("error") || lowerStatus.includes("lỗi")) dot.classList.add("error");
+          const label = document.createElement("span");
+          label.textContent = account.status;
+          status.append(dot, label);
+          statusCell.append(status);
+          const actions = document.createElement("td");
+          actions.append(
+            actionButton("Xem mã", () => openRecentCodes(account)),
+            actionButton("Kết nối lại", () => openAuth("reconnect", account)),
+            actionButton("Sửa số", () => openAuth("edit", account)),
+            actionButton("Xóa", () => confirmDelete(account), "danger")
+          );
+          row.append(phone, userName, country, sentCount, statusCell, actions);
+          rows.append(row);
+        }
+      } catch (error) {
+        if (csrfToken) showToast(error.message, "error");
+      }
+    }
+
+    function actionButton(text, handler, className = "") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      if (className) button.classList.add(className);
+      button.addEventListener("click", handler);
+      return button;
+    }
+
+    function showToast(message, type = "success") {
+      const safeType = ["success", "error", "info"].includes(type) ? type : "info";
+      const toast = document.createElement("section");
+      toast.className = `toast ${safeType}`;
+      toast.setAttribute("role", safeType === "error" ? "alert" : "status");
+      const icon = document.createElement("span");
+      icon.className = "toast-icon";
+      icon.textContent = safeType === "success" ? "✓" : safeType === "error" ? "!" : "i";
+      const copy = document.createElement("div");
+      copy.className = "toast-copy";
+      copy.textContent = message;
+      const close = document.createElement("button");
+      close.className = "toast-close";
+      close.type = "button";
+      close.setAttribute("aria-label", "Đóng thông báo");
+      close.textContent = "×";
+      close.addEventListener("click", () => toast.remove());
+      toast.append(icon, copy, close);
+      byId("toastRegion").append(toast);
+      setTimeout(() => toast.remove(), 5000);
+    }
+
+    function openRecentCodes(account) {
+      byId("codesTitle").textContent = `5 mã gần nhất · ${account.phone}`;
+      byId("codesSummary").textContent =
+        `Tổng mã gửi thành công hôm nay: ${account.sent_today}`;
+      const list = byId("codeList");
+      list.replaceChildren();
+      if (account.recent_codes.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "code-empty";
+        empty.textContent = "Chưa có mã nào được gửi thành công.";
+        list.append(empty);
+      } else {
+        for (const entry of account.recent_codes) {
+          const item = document.createElement("li");
+          item.className = "code-item";
+          const code = document.createElement("code");
+          code.textContent = entry.user ? `${entry.code} - ${entry.user}` : entry.code;
+          const time = document.createElement("time");
+          time.dateTime = entry.sent_at;
+          time.textContent = new Date(entry.sent_at).toLocaleString("vi-VN", {
+            dateStyle: "short",
+            timeStyle: "short"
+          });
+          item.append(code, time);
+          list.append(item);
+        }
+      }
+      byId("codesDialog").showModal();
+    }
+
+    function openAuth(mode, account = null) {
+      authState.mode = mode;
+      authState.accountId = account ? account.id : null;
+      authState.attemptId = null;
+      byId("authTitle").textContent = mode === "create"
+        ? "Thêm tài khoản"
+        : mode === "edit" ? "Sửa số điện thoại" : "Kết nối lại tài khoản";
+      byId("authHint").textContent = mode === "reconnect"
+        ? "Gửi mã xác minh mới tới tài khoản này."
+        : "Nhập số điện thoại sau mã quốc gia; không cần nhập số 0 đầu.";
+      const countryCode = account && account.phone.startsWith("+63") ? "+63" : "+84";
+      byId("countryCode").value = countryCode;
+      byId("countryCode").disabled = mode === "reconnect";
+      byId("phoneInput").placeholder =
+        countryCode === "+84" ? "901234567" : "9171234567";
+      const phoneDigits = account ? account.phone.replace(/\D/g, "") : "";
+      byId("phoneInput").value = account
+        ? phoneDigits.startsWith(countryCode.slice(1))
+          ? phoneDigits.slice(countryCode.length - 1)
+          : phoneDigits
+        : "";
+      byId("phoneInput").readOnly = mode === "reconnect";
+      byId("phoneStep").classList.remove("hidden");
+      byId("codeStep").classList.add("hidden");
+      byId("passwordStep").classList.add("hidden");
+      byId("authError").textContent = "";
+      byId("authNext").textContent = "Gửi mã xác minh";
+      byId("authDialog").showModal();
+      if (mode !== "reconnect") byId("phoneInput").focus();
+    }
+
+    async function sendCode(phone) {
+      const button = byId("authNext");
+      button.disabled = true;
+      byId("authError").textContent = "";
+      try {
+        let result;
+        if (authState.mode === "create") {
+          result = await api("/api/accounts", { method: "POST", body: { phone } });
+        } else {
+          result = await api(`/api/accounts/${encodeURIComponent(authState.accountId)}/code`, {
+            method: "POST",
+            body: authState.mode === "edit" ? { phone } : {}
+          });
+        }
+        authState.attemptId = result.attempt_id;
+        byId("phoneStep").classList.add("hidden");
+        byId("codeStep").classList.remove("hidden");
+        byId("authNext").textContent = "Xác minh mã";
+        byId("codeInput").focus();
+        byId("authHint").textContent = `Đã gửi mã tới ${result.phone}.`;
+      } catch (error) {
+        byId("authError").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function verifyCode() {
+      const button = byId("authNext");
+      button.disabled = true;
+      byId("authError").textContent = "";
+      try {
+        const result = await api(`/api/auth/${encodeURIComponent(authState.attemptId)}/verify`, {
+          method: "POST",
+          body: { code: byId("codeInput").value.trim() }
+        });
+        if (result.two_factor_required) {
+          byId("codeStep").classList.add("hidden");
+          byId("passwordStep").classList.remove("hidden");
+          byId("authNext").textContent = "Xác minh mật khẩu";
+          byId("authHint").textContent = "Tài khoản bật xác minh hai bước.";
+          byId("passwordInput").focus();
+          return;
+        }
+        await completeAuth();
+      } catch (error) {
+        byId("authError").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function verifyPassword() {
+      const button = byId("authNext");
+      button.disabled = true;
+      byId("authError").textContent = "";
+      try {
+        await api(`/api/auth/${encodeURIComponent(authState.attemptId)}/password`, {
+          method: "POST",
+          body: { password: byId("passwordInput").value }
+        });
+        await completeAuth();
+      } catch (error) {
+        byId("authError").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function completeAuth() {
+      byId("authDialog").close();
+      await refreshAccounts();
+      showToast("Tài khoản đã xác minh và đang chạy.");
+      authState.attemptId = null;
+    }
+
+    async function cancelAuth() {
+      if (authState.attemptId) {
+        try {
+          await api(`/api/auth/${encodeURIComponent(authState.attemptId)}`, { method: "DELETE" });
+        } catch (error) {
+          showToast(error.message, "error");
+        }
+      }
+      authState.attemptId = null;
+      byId("authDialog").close();
+    }
+
+    function confirmDelete(account) {
+      pendingDeleteAccount = account;
+      byId("deleteMessage").textContent =
+        `Xóa ${account.phone} và phiên đăng nhập đã lưu?`;
+      byId("deleteDialog").showModal();
+    }
+
+    async function deleteAccount() {
+      if (!pendingDeleteAccount) return;
+      const account = pendingDeleteAccount;
+      const button = byId("confirmDelete");
+      button.disabled = true;
+      try {
+        await api(`/api/accounts/${encodeURIComponent(account.id)}`, { method: "DELETE" });
+        byId("deleteDialog").close();
+        pendingDeleteAccount = null;
+        showToast("Đã xóa tài khoản.");
+        refreshAccounts();
+      } catch (error) {
+        showToast(error.message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    byId("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      byId("loginError").textContent = "";
+      await withLoading("Đang đăng nhập...", async () => {
+        try {
+          const response = await fetch("/api/login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: byId("loginPassword").value })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.detail || "Đăng nhập thất bại.");
+          csrfToken = result.csrf_token;
+          byId("loginPassword").value = "";
+          await showDashboard();
+        } catch (error) {
+          byId("loginError").textContent = error instanceof TypeError
+            ? "Không thể kết nối tới máy chủ. Vui lòng thử lại."
+            : error.message;
+        }
+      });
+    });
+    byId("phoneInput").addEventListener("input", (event) => {
+      const input = event.currentTarget;
+      const cursor = input.selectionStart;
+      const digitsBeforeCursor = input.value.slice(0, cursor).replace(/\D/g, "").length;
+      input.value = input.value.replace(/\D/g, "");
+      input.setSelectionRange(digitsBeforeCursor, digitsBeforeCursor);
+      byId("authError").textContent = "";
+    });
+    byId("countryCode").addEventListener("change", () => {
+      byId("phoneInput").placeholder =
+        byId("countryCode").value === "+84" ? "901234567" : "9171234567";
+      byId("authError").textContent = "";
+    });
+
+    byId("authForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (byId("phoneStep").classList.contains("hidden")) {
+        if (!byId("passwordStep").classList.contains("hidden")) {
+          withLoading("Đang xác minh mật khẩu...", verifyPassword);
+        } else {
+          withLoading("Đang xác minh mã...", verifyCode);
+        }
+      } else {
+        let phone;
+        if (authState.mode !== "reconnect") {
+          const dialCode = byId("countryCode").value;
+          const enteredNumber = byId("phoneInput").value;
+          const nationalNumber = enteredNumber.startsWith("0")
+            ? enteredNumber.slice(1)
+            : enteredNumber;
+          const isValidNumber = dialCode === "+84"
+            ? /^\d{9}$/.test(nationalNumber)
+            : /^\d{10}$/.test(nationalNumber);
+          if (!isValidNumber) {
+            byId("authError").textContent = dialCode === "+84"
+              ? "Số Việt Nam cần có 9 chữ số sau mã +84."
+              : "Số Philippines cần có 10 chữ số sau mã +63.";
+            byId("phoneInput").focus();
+            return;
+          }
+          phone = `${dialCode}${nationalNumber}`;
+        }
+        withLoading("Đang gửi mã xác minh...", () => sendCode(phone));
+      }
+    });
+    byId("addAccount").addEventListener("click", () => openAuth("create"));
+    byId("refresh").addEventListener("click", () =>
+      withLoading("Đang tải danh sách tài khoản...", refreshAccounts)
+    );
+    byId("cancelAuth").addEventListener("click", () =>
+      withLoading("Đang hủy xác minh...", cancelAuth)
+    );
+    byId("closeCodes").addEventListener("click", () => byId("codesDialog").close());
+    byId("cancelDelete").addEventListener("click", () => {
+      pendingDeleteAccount = null;
+      byId("deleteDialog").close();
+    });
+    byId("confirmDelete").addEventListener("click", () =>
+      withLoading("Đang xóa tài khoản...", deleteAccount)
+    );
+    byId("authDialog").addEventListener("cancel", (event) => {
+      event.preventDefault();
+      withLoading("Đang hủy xác minh...", cancelAuth);
+    });
+    byId("logout").addEventListener("click", async () => {
+      await withLoading("Đang đăng xuất...", async () => {
+        try {
+          await api("/api/logout", { method: "POST" });
+        } catch (error) {
+          if (csrfToken) showToast(error.message, "error");
+        }
+        showLogin();
+      });
+    });
+    withLoading("Đang kiểm tra phiên đăng nhập...", checkSession);
+  </script>
+</body>
+</html>
