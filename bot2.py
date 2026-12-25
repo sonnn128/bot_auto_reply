@@ -963,13 +963,38 @@ async def create_account(payload: AccountCreate, request: Request):
         raise HTTPException(status_code=422, detail=str(error)) from error
 
     async with request.app.state.accounts_lock:
-        existing_phones = {item["phone"] for item in request.app.state.accounts}
-        existing_phones.update(
-            operation["phone"]
-            for operation in request.app.state.pending_operations.values()
+        if any(
+            account["phone"] == phone
+            for account in request.app.state.accounts
+        ):
+            raise HTTPException(
+                status_code=409, detail="Số điện thoại này đã được thêm."
         )
-        if phone in existing_phones:
-            raise HTTPException(status_code=409, detail="Số điện thoại này đã được thêm.")
+
+        pending_create = next(
+            (
+                operation
+                for operation in request.app.state.pending_operations.values()
+                if operation["phone"] == phone
+                and operation["replace_id"] is None
+            ),
+            None,
+        )
+        if pending_create:
+            return {
+                "attempt_id": pending_create["id"],
+                "phone": phone,
+                "resumed": True,
+            }
+
+        if any(
+            operation["phone"] == phone
+            for operation in request.app.state.pending_operations.values()
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Số điện thoại này đang có yêu cầu sửa tài khoản chờ xác minh.",
+            )
 
     attempt_id = uuid.uuid4().hex
     session_id = generate_session_id(phone)

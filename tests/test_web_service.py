@@ -244,6 +244,14 @@ class WebServiceTests(unittest.TestCase):
                     self.assertEqual(second.status_code, 202)
                     first_id = first.json()["attempt_id"]
                     second_id = second.json()["attempt_id"]
+                    first_retry = web.post(
+                        "/api/accounts",
+                        json={"phone": "+84901234567"},
+                        headers=headers,
+                    )
+                    self.assertEqual(first_retry.status_code, 202)
+                    self.assertEqual(first_retry.json()["attempt_id"], first_id)
+                    self.assertTrue(first_retry.json()["resumed"])
                     first_session_id = next(
                         session_id
                         for session_id in clients
