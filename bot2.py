@@ -425,7 +425,8 @@ class AccountManager:
     def _new_client(self, session_id):
         SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
         session_path = SESSIONS_DIR / session_id
-        return TelegramClient(str(session_path), self.api_id, self.api_hash)
+        # return TelegramClient(str(session_path), self.api_id, self.api_hash)
+        return TelegramClient(str(session_path), self.api_id, self.api_hash, use_ipv6=True)
 
     def _set_status(self, account_id, status):
         self.on_status(account_id, status)
