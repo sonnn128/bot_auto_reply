@@ -147,6 +147,52 @@ class WebServiceTests(unittest.TestCase):
         ):
             bot2.normalize_phone("84901234567")
 
+    def test_authentication_error_message_distinguishes_network_errors(self):
+        self.assertIn(
+            "Không thể kết nối tới máy chủ Telegram",
+            bot2.authentication_error_message(ConnectionError("failed")),
+        )
+        self.assertIn(
+            "quá thời gian",
+            bot2.authentication_error_message(TimeoutError("timed out")),
+        )
+        self.assertIn(
+            "Lỗi mạng khi kết nối tới máy chủ Telegram",
+            bot2.authentication_error_message(
+                OSError("Network is unreachable")
+            ),
+        )
+        self.assertIn(
+            "TELEGRAM_API_ID",
+            bot2.authentication_error_message(
+                type("ApiIdInvalidError", (Exception,), {})()
+            ),
+        )
+        self.assertEqual(
+            bot2.authentication_error_message(ValueError("unknown")),
+            "Không thể xác thực với Telegram. Vui lòng kiểm tra thông tin và thử lại.",
+        )
+
+    def test_new_client_does_not_force_ipv6(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch.object(bot2, "SESSIONS_DIR", Path(directory) / "sessions"),
+                patch.object(bot2, "TelegramClient") as client_cls,
+            ):
+                manager = bot2.AccountManager(
+                    12345, "a" * 32, lambda *_: None, lambda *_: None
+                )
+                try:
+                    manager._new_client("test_session")
+                finally:
+                    manager.loop.call_soon_threadsafe(manager.loop.stop)
+                    manager.thread.join(5)
+                client_cls.assert_called_once_with(
+                    str(Path(directory) / "sessions" / "test_session"),
+                    12345,
+                    "a" * 32,
+                )
+
     def test_session_token_rejects_tampering(self):
         token = bot2.encode_session("x" * 32, "csrf-value")
 

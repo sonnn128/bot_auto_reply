@@ -221,7 +221,18 @@ def authentication_error_message(error):
         "PasswordHashInvalidError": "Mật khẩu xác minh hai bước không đúng.",
         "PhoneNumberFloodError": "Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau.",
         "FloodWaitError": "Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại.",
+        "SendCodeUnavailableError": "Telegram tạm thời không thể gửi mã xác minh cho số này. Vui lòng thử lại sau.",
+        "ApiIdInvalidError": "Cấu hình TELEGRAM_API_ID hoặc TELEGRAM_API_HASH không hợp lệ.",
+        "ApiIdPublishedFloodError": "TELEGRAM_API_ID đang bị Telegram giới hạn. Vui lòng dùng API ID riêng.",
+        "ConnectionError": "Không thể kết nối tới máy chủ Telegram. Vui lòng kiểm tra mạng và thử lại.",
+        "TimeoutError": "Kết nối tới máy chủ Telegram bị quá thời gian. Vui lòng thử lại.",
+        "OSError": "Lỗi mạng khi kết nối tới máy chủ Telegram. Vui lòng thử lại.",
     }
+    if isinstance(error, (ConnectionError, TimeoutError, OSError)):
+        return messages.get(
+            type(error).__name__,
+            "Không thể kết nối tới máy chủ Telegram. Vui lòng kiểm tra mạng và thử lại.",
+        )
     return messages.get(
         type(error).__name__,
         "Không thể xác thực với Telegram. Vui lòng kiểm tra thông tin và thử lại.",
@@ -425,8 +436,7 @@ class AccountManager:
     def _new_client(self, session_id):
         SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
         session_path = SESSIONS_DIR / session_id
-        # return TelegramClient(str(session_path), self.api_id, self.api_hash)
-        return TelegramClient(str(session_path), self.api_id, self.api_hash, use_ipv6=True)
+        return TelegramClient(str(session_path), self.api_id, self.api_hash)
 
     def _set_status(self, account_id, status):
         self.on_status(account_id, status)
@@ -682,6 +692,7 @@ async def begin_authentication(request, account_id, phone, session_id, replace_i
             "resend_available_at"
         ] = time.monotonic() + RESEND_CODE_COOLDOWN_SECONDS
     except Exception as error:
+        logger.exception("Failed to request Telegram code for %s", phone)
         request.app.state.pending_operations.pop(account_id, None)
         raise HTTPException(
             status_code=400, detail=authentication_error_message(error)
@@ -1058,6 +1069,7 @@ async def verify_code(
             request.app.state.manager.verify_code(attempt_id, payload.code.strip()),
         )
     except Exception as error:
+        logger.exception("Failed to verify Telegram code for attempt %s", attempt_id)
         raise HTTPException(
             status_code=400, detail=authentication_error_message(error)
         ) from error
@@ -1091,6 +1103,7 @@ async def resend_authentication_code(attempt_id: str, request: Request):
             ),
         )
     except Exception as error:
+        logger.exception("Failed to resend Telegram code for attempt %s", attempt_id)
         raise HTTPException(
             status_code=400, detail=authentication_error_message(error)
         ) from error
@@ -1119,6 +1132,7 @@ async def verify_password(
             ),
         )
     except Exception as error:
+        logger.exception("Failed to verify Telegram 2FA password for attempt %s", attempt_id)
         raise HTTPException(
             status_code=400, detail=authentication_error_message(error)
         ) from error
